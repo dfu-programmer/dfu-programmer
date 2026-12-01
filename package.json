@@ -25,9 +25,9 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "prettier": "^3.9.10",
-    "typescript": "^6.0.3"
+    "@types/node": "^26.6.11",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
   },
   "type": "module",
   "engines": {
