@@ -2,17 +2,22 @@ name: Test dfu-programmer with coverage reporting
 
 on:
   push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   avr:
-    # concurrency:
-    #   group: ${{ github.workflow }}
-    #   cancel-in-progress: true
     name: Test with AVR Test HAT on a Raspberry Pi
+    # TomSawyerLabs/hil-runner: a Pi booted into RAM for each job, with the HAT's ATmega8u2
+    # power-cycled into its DFU bootloader before the job starts. $AVRDUDE and $TARGET come
+    # from the runner.
     runs-on:
       - self-hosted
       - avr-test-hat
       - linux
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -24,7 +29,13 @@ jobs:
       - run: npm ci
       - run: npm test
         id: test
-      - run: coveralls
+      # gcov's own report, one .gcov per source file in src/ (-r: none from system headers).
+      - name: gcov
         if: success() || steps.test.outcome == 'failure'
-        env:
-          COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
+        working-directory: src
+        run: gcov -r *.gcda
+      - uses: coverallsapp/github-action@v2
+        if: success() || steps.test.outcome == 'failure'
+        with:
+          format: gcov
+          base-path: src
