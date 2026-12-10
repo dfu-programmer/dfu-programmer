@@ -4,3 +4,6 @@ COPYING text
 NEWS text
 
 *.md text
+
+# Shell scripts run under bash/sh on every OS, including Windows CI
+*.sh text eol=lf

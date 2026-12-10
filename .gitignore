@@ -46,3 +46,8 @@ test/unit/test_intel_hex
 test/unit/*.o
 *.tmp.hex
 *.tmp.out
+
+# test/coverage.sh output
+/build-cov/
+/test-results/
+/coverage.lcov
