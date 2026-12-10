@@ -87,6 +87,7 @@ All but "USB Serial (CDC)" will work with dfu-programmer.
 ## Testing & Coverage
 
 Since most testing depends on hardware, we've set up a custom GitHub Action Runner on a dedicated Raspberry Pi.
+Every push and pull request also runs the hardware-free tests on Linux, macOS, and Windows. Test results and coverage from all of them are merged on the [stats dashboard](https://dfu-programmer.github.io/dfu-programmer/stats/).
 Read more about the tests [here](test/README.md).
 
 ## Currently Supported Chips

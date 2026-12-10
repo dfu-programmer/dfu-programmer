@@ -7,6 +7,16 @@ name: Build dfu-programmer
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+# Every test job runs test/coverage.sh: a separate --coverage build that runs
+# `make check` and the Node tests and writes JUnit + lcov. Each job's
+# `collect` step uploads those, and the Stats job merges them all and
+# publishes the dashboard, badges and PR comment
+# (https://dfu-programmer.github.io/dfu-programmer/stats/). The coverage
+# build runs before the in-tree configure, because configure refuses an
+# out-of-tree build once the source tree is configured. Release binaries
+# stay uninstrumented.
 
 jobs:
   Windows-x64:
@@ -38,12 +48,30 @@ jobs:
           export PATH=/usr/bin:/usr/local/bin
 
           # While some of these are already available, they are cygwin versions which are incompatible with MSYS2
-          pacman --color always --noconfirm -Sy automake-wrapper autoconf-wrapper make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libusb
+          pacman --color always --noconfirm -Sy automake-wrapper autoconf-wrapper make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libusb mingw-w64-ucrt-x86_64-gcovr
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Bootstrap
         run: |
           export PATH=/usr/bin:/usr/local/bin:/ucrt64/bin
           ./bootstrap.sh
+
+      - name: Tests with coverage
+        run: |
+          # Keep setup-node's node on PATH beside MSYS2's tools.
+          node_dir=$(dirname "$(command -v node)")
+          export PATH=/usr/bin:/usr/local/bin:/ucrt64/bin:$node_dir
+          test/coverage.sh
+
+      - uses: cinderblock/github-action-standalone-stats/collect@v1
+        if: ${{ !cancelled() }}
+        with:
+          tests: test-results/*.xml
+          coverage: coverage.lcov
+          flags: ${{ runner.os }}
 
       - name: Configure
         run: |
@@ -107,9 +135,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - run: sudo apt-get install -y libusb-1.0-0-dev
+      - run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev gcovr
 
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Override Version String
         if: "!startsWith(github.ref, 'refs/tags/v')"
@@ -132,6 +164,16 @@ jobs:
       - name: bootstrap
         run: ./bootstrap.sh
 
+      - name: Tests with coverage
+        run: test/coverage.sh
+
+      - uses: cinderblock/github-action-standalone-stats/collect@v1
+        if: ${{ !cancelled() }}
+        with:
+          tests: test-results/*.xml
+          coverage: coverage.lcov
+          flags: ${{ runner.os }}
+
       - name: configure
         run: ./configure CFLAGS="-O2" --enable-werror --disable-dependency-tracking ${{ steps.override.outputs.override }}
 
@@ -144,14 +186,8 @@ jobs:
       - name: Test
         run: src/dfu-programmer --help
 
-      # Hardware-free tests (test/standalone.ts). The USB tests need the
-      # AVR Test HAT runner and live in test.yml.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run test:standalone
 
       - name: Upload Binary as Build Artifact
         uses: actions/upload-artifact@v7
@@ -196,9 +232,13 @@ jobs:
     runs-on: macos-15-intel
 
     steps:
-      - run: brew install automake libusb pkgconf
+      - run: brew install automake libusb pkgconf gcovr
 
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Override Version String
         if: "!startsWith(github.ref, 'refs/tags/v')"
@@ -212,6 +252,18 @@ jobs:
 
       - name: bootstrap
         run: ./bootstrap.sh
+
+      - name: Tests with coverage
+        run: test/coverage.sh
+        env:
+          GCOV: xcrun llvm-cov gcov
+
+      - uses: cinderblock/github-action-standalone-stats/collect@v1
+        if: ${{ !cancelled() }}
+        with:
+          tests: test-results/*.xml
+          coverage: coverage.lcov
+          flags: ${{ runner.os }}
 
       - name: configure
         run: ./configure CFLAGS="-O2" --enable-werror --disable-dependency-tracking ${{ steps.override.outputs.override }}
@@ -264,12 +316,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # gcov: the gcov tool matching cc, for test/coverage.sh.
           - name: Linux arm64 (gcc)
             os: ubuntu-24.04-arm
             cc: gcc
+            gcov: gcov
           - name: Linux x64 (clang)
             os: ubuntu-24.04
             cc: clang
+            gcov: llvm-cov gcov
+          # No coverage run here: its tests run under the sanitizers below.
           - name: Linux x64 (ASan + UBSan)
             os: ubuntu-24.04
             cc: gcc
@@ -280,20 +336,40 @@ jobs:
           - name: macOS arm64
             os: macos-latest
             cc: clang
+            gcov: xcrun llvm-cov gcov
 
     steps:
       - name: Dependencies (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev clang
+        run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev clang llvm gcovr
 
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install automake libusb pkgconf
+        run: brew install automake libusb pkgconf gcovr
 
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        if: matrix.gcov
+        with:
+          node-version: 24
+
       - name: bootstrap
         run: ./bootstrap.sh
+
+      - name: Tests with coverage
+        if: matrix.gcov
+        run: test/coverage.sh
+        env:
+          CC: ${{ matrix.cc }}
+          GCOV: ${{ matrix.gcov }}
+
+      - uses: cinderblock/github-action-standalone-stats/collect@v1
+        if: ${{ !cancelled() && matrix.gcov }}
+        with:
+          tests: test-results/*.xml
+          coverage: coverage.lcov
+          flags: ${{ runner.os }}
 
       - name: configure
         run: ./configure --enable-werror --disable-dependency-tracking CC="${{ matrix.cc }}" CFLAGS="${{ matrix.cflags || '-O2' }}" LDFLAGS="${{ matrix.ldflags }}"
@@ -328,3 +404,55 @@ jobs:
 
       - name: rpmlint
         run: rpmlint ~/rpmbuild/SRPMS/*.rpm ~/rpmbuild/RPMS/*/*.rpm
+
+  # The USB tests, on real hardware. TomSawyerLabs/hil-runner: a Pi booted
+  # into RAM for each job, with the HAT's ATmega8u2 power-cycled into its DFU
+  # bootloader before the job starts. $AVRDUDE and $TARGET come from the
+  # runner. It runs fork PRs too: every job starts from a fresh RAM image.
+  Hardware:
+    name: Hardware tests (AVR Test HAT)
+    runs-on:
+      - self-hosted
+      - avr-test-hat
+      - linux
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: bootstrap
+        run: ./bootstrap.sh
+
+      - name: Tests with coverage
+        run: test/coverage.sh "test/*.ts"
+
+      - uses: cinderblock/github-action-standalone-stats/collect@v1
+        if: ${{ !cancelled() }}
+        with:
+          tests: test-results/*.xml
+          coverage: coverage.lcov
+          flags: hardware
+
+  # Merges every job's results and coverage, keeps the history on gh-pages
+  # (stats/), and updates the dashboard, badges and the PR comment. Fork PRs
+  # get their comment from stats-comment.yml.
+  Stats:
+    name: Test and coverage stats
+    needs: [Windows-x64, Linux, macOS, Portability, Hardware]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the stats to gh-pages
+      pages: read # lets standalone-stats check the Pages settings
+      pull-requests: write # the PR comment
+      statuses: write # coverage threshold statuses
+
+    steps:
+      - uses: cinderblock/github-action-standalone-stats@v1
+        with:
+          # When the hardware job doesn't report, keep its last coverage.
+          carryforward: hardware
