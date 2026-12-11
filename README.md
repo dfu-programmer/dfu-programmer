@@ -14,6 +14,8 @@ All official [builds](https://github.com/dfu-programmer/dfu-programmer/actions) 
 [![tests](https://dfu-programmer.github.io/dfu-programmer/stats/badges/tests.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
 [![coverage](https://dfu-programmer.github.io/dfu-programmer/stats/badges/coverage.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
 
+[![tests trend](https://dfu-programmer.github.io/dfu-programmer/stats/badges/tests-trend.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/) [![coverage trend](https://dfu-programmer.github.io/dfu-programmer/stats/badges/coverage-trend.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
+
 ## Simple install procedure for Unix/Linux/MAC
 
 ```bash
