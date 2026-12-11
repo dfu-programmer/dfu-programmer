@@ -14,6 +14,8 @@ All official [builds](https://github.com/dfu-programmer/dfu-programmer/actions) 
 [![tests](https://dfu-programmer.github.io/dfu-programmer/stats/badges/tests.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
 [![coverage](https://dfu-programmer.github.io/dfu-programmer/stats/badges/coverage.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
 
+[![tests trend](https://dfu-programmer.github.io/dfu-programmer/stats/badges/tests-trend.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/) [![coverage trend](https://dfu-programmer.github.io/dfu-programmer/stats/badges/coverage-trend.svg)](https://dfu-programmer.github.io/dfu-programmer/stats/)
+
 ## Simple install procedure for Unix/Linux/MAC
 
 ```bash
@@ -87,6 +89,7 @@ All but "USB Serial (CDC)" will work with dfu-programmer.
 ## Testing & Coverage
 
 Since most testing depends on hardware, we've set up a custom GitHub Action Runner on a dedicated Raspberry Pi.
+Every push and pull request also runs the hardware-free tests on Linux, macOS, and Windows. Test results and coverage from all of them are merged on the [stats dashboard](https://dfu-programmer.github.io/dfu-programmer/stats/).
 Read more about the tests [here](test/README.md).
 
 ## Currently Supported Chips

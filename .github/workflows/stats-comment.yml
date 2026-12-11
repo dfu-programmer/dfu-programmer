@@ -1,0 +1,20 @@
+# Posts the test and coverage stats comment on pull requests from forks.
+# Their CI token is read-only, so build.yml's Stats job hands the report
+# over as an artifact, and this runs with the repo's token to post it. It
+# never checks out or runs the PR's code.
+name: Stats comment
+
+on:
+  workflow_run:
+    workflows: [Build dfu-programmer]
+    types: [completed]
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: cinderblock/github-action-standalone-stats/comment@v1
