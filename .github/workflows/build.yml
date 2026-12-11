@@ -232,7 +232,14 @@ jobs:
     runs-on: macos-15-intel
 
     steps:
-      - run: brew install automake libusb pkgconf gcovr
+      - run: brew install automake libusb pkgconf
+
+      # Homebrew ships no Intel bottle for gcovr: brew would build Python from source (over an hour). pip has a wheel.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.x
+
+      - run: pip install gcovr
 
       - uses: actions/checkout@v7
 
