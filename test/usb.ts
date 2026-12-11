@@ -1,6 +1,6 @@
-import { describe, test, beforeEach, afterEach } from "node:test";
+import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { runDfuTargeted } from "./util/dfu.ts";
+import { runDfuTargeted, waitForDevice } from "./util/dfu.ts";
 
 // We currently use a consistent line ending for all platforms
 const EOL = "\n";
@@ -12,12 +12,8 @@ const EOL = "\n";
  */
 
 describe("Basic Communication with Hardware", () => {
-  let testSeparatorDelay: Promise<void>;
-  afterEach(() => {
-    // Wait 600ms between each test to ensure the hardware is stable
-    testSeparatorDelay = new Promise((resolve) => setTimeout(resolve, 600).unref());
-  });
-  beforeEach(() => testSeparatorDelay);
+  // reset and launch drop the target off USB; start each test once it is back (#120).
+  beforeEach(() => waitForDevice());
 
   test("Command: reset", async () => {
     const run = runDfuTargeted(["reset"]);
