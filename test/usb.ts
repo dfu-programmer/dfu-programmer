@@ -1,6 +1,8 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { runDfuTargeted, waitForDevice } from "./util/dfu.ts";
+import { buildBlink, parseIhex } from "./util/firmware.ts";
 
 // We currently use a consistent line ending for all platforms
 const EOL = "\n";
@@ -77,9 +79,38 @@ describe("Basic Communication with Hardware", () => {
 
       assert.equal(exitCode, 0);
       assert.equal(stdout, `:00000001FF${EOL}`);
-      assert.equal(stderr, 
-        `Reading 0x1000 bytes...${EOL}Success${EOL}Memory is blank, returning a single blank page.${EOL}Use --force to return the entire memory regardless.${EOL}Dumping 0x80 bytes from address offset 0x0.${EOL}`
+      assert.equal(
+        stderr,
+        `Reading 0x1000 bytes...${EOL}Success${EOL}Memory is blank, returning a single blank page.${EOL}Use --force to return the entire memory regardless.${EOL}Dumping 0x80 bytes from address offset 0x0.${EOL}`,
       );
+    }
+  });
+
+  /**
+   * Flash test/firmware/blink.c, which writes a marker to EEPROM, flashes the HAT's PC7 LED for
+   * two seconds, and jumps back into the bootloader. Needs avr-gcc and avr-libc.
+   */
+  test("Command: launch runs the application", async () => {
+    // New for every run, so a marker an earlier run left in EEPROM can't pass.
+    const marker = randomBytes(4).readUInt32LE();
+    const { hex, cleanup } = await buildBlink(marker);
+    try {
+      for (const args of [["erase", "--force"], ["flash", hex], ["launch"]]) {
+        const run = runDfuTargeted(args);
+        assert.equal(await run.exitCode, 0, `${args[0]}: ${run.stderr}`);
+      }
+
+      await waitForDevice({ timeout: 10000 });
+
+      // The bootloader refuses reads until a chip erase, which also leaves the flash blank again.
+      const erase = runDfuTargeted(["erase", "--force"]);
+      assert.equal(await erase.exitCode, 0, `erase: ${erase.stderr}`);
+
+      const read = runDfuTargeted(["read", "--eeprom", "--force"]);
+      assert.equal(await read.exitCode, 0, `read --eeprom: ${read.stderr}`);
+      assert.equal(parseIhex(read.stdout).readUInt32LE(0), marker, "the application didn't write its marker");
+    } finally {
+      await cleanup();
     }
   });
 });
