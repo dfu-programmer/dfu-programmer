@@ -9,6 +9,7 @@ The hardware tests run in CI on an [AVR Test HAT](https://github.com/TomSawyerLa
 - Permissions to access usb devices as the current user.
 - AVRDUDE setup to program the ATmega8u2
   - `$AVRDUDE` names a program that runs `avrdude` with the correct `-c`, `-B`, `-P`, and `-p` options. Running it without arguments should communicate with and identify the ATmega8u2.
+- `avr-gcc` and avr-libc, to build the application the launch test flashes ([`firmware/blink.c`](firmware/blink.c)). It expects the ATmega8u2 at 16 MHz and flashes an LED on PC7 while it runs.
 
 ## Goals
 
@@ -70,7 +71,8 @@ The `Hardware` job in `.github/workflows/build.yml` runs on a Raspberry Pi 5 wit
 - The Pi boots its OS into RAM over the network for every job, and registers a one-job (JIT) runner with the labels `self-hosted`, `linux`, `ARM64`, and `avr-test-hat`. Nothing a job does survives the reboot that follows it.
 - Before each job, the runner powers the ATmega8u2 off and on and leaves it in its DFU bootloader on the Pi's USB port.
 - `$AVRDUDE` reaches the ATmega8u2 over ISP through the HAT (`linuxspi`), and `$TARGET` is `atmega8u2`.
-- The image has the build dependencies (autotools, `libusb-1.0-0-dev`, `avrdude`, `gcovr`); the workflow installs Node.
+- The image has the build dependencies (autotools, `libusb-1.0-0-dev`, `avrdude`, `gcovr`, `avr-gcc`); the workflow installs Node.
+- The HAT's Test Activity LED flashes for the whole job, and its PC7 LED while the launch test's application runs.
 - It runs for pull requests from forks too. Every job starts from a fresh RAM image, so a PR can't leave anything behind.
 
 To set up another machine, see hil-runner's README.
