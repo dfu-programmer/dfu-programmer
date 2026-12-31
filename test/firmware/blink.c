@@ -4,7 +4,7 @@
  * It writes MARKER to the start of EEPROM, flashes the AVR Test HAT's PC7 LED for two
  * seconds, then jumps back into the DFU bootloader, where the test reads the marker back.
  *
- * For the ATmega8u2 on the HAT, clocked at 16 MHz (lfuse 0xC0: external clock, no CKDIV8):
+ * For the ATmega8u2 on the HAT, clocked at 16 MHz (lfuse 0xFF: the HAT's crystal, no CKDIV8):
  *
  *   avr-gcc -mmcu=atmega8u2 -Os -DF_CPU=16000000UL -DMARKER=0x12345678UL -o blink.elf blink.c
  */
